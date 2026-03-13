@@ -13,7 +13,6 @@ export class Player {
     this.startX = this.x;
     this.startY = this.y;
 
-    // Animation state
     this.state = 'idle';
     this.animFrame = 0;
     this.animTimer = 0;
@@ -21,15 +20,12 @@ export class Player {
     this.fireAnimFrame = 0;
     this.fireAnimTimer = 0;
 
-    // Dribble animation
     this.dribbleY = 0;
     this.dribbleTimer = 0;
+    this.breathTimer = 0;
 
-    // Width/height
     this.w = 32;
-    this.h = 48;
-
-    // Facing direction (1 = right, -1 = left)
+    this.h = 52;
     this.facing = 1;
   }
 
@@ -90,33 +86,35 @@ export class Player {
       }
     }
 
+    this.breathTimer += dt;
+
     if (this.state === 'idle') {
-      this.dribbleTimer += dt * 4;
-      this.dribbleY = Math.sin(this.dribbleTimer) * 1.5;
+      this.dribbleTimer += dt * 4.5;
+      this.dribbleY = Math.sin(this.dribbleTimer) * 1.2;
     }
 
     this.animTimer += dt;
-    if (this.state === 'shooting' && this.animTimer > 0.08) {
+    if (this.state === 'shooting' && this.animTimer > 0.07) {
       this.animTimer = 0;
       this.animFrame++;
-      if (this.animFrame >= 5) this.animFrame = 4;
+      if (this.animFrame >= 6) this.animFrame = 5;
     }
-    if (this.state === 'celebrate' && this.animTimer > 0.12) {
+    if (this.state === 'celebrate' && this.animTimer > 0.1) {
       this.animTimer = 0;
       this.animFrame++;
-      if (this.animFrame >= 6) this.setAnim('idle');
+      if (this.animFrame >= 8) this.setAnim('idle');
     }
-    if (this.state === 'brick' && this.animTimer > 0.2) {
+    if (this.state === 'brick' && this.animTimer > 0.18) {
       this.animTimer = 0;
       this.animFrame++;
-      if (this.animFrame >= 3) this.setAnim('idle');
+      if (this.animFrame >= 4) this.setAnim('idle');
     }
 
     if (this.onFire) {
       this.fireAnimTimer += dt;
-      if (this.fireAnimTimer > 0.08) {
+      if (this.fireAnimTimer > 0.07) {
         this.fireAnimTimer = 0;
-        this.fireAnimFrame = (this.fireAnimFrame + 1) % 6;
+        this.fireAnimFrame = (this.fireAnimFrame + 1) % 8;
       }
     }
   }
@@ -128,16 +126,14 @@ export class Player {
     if (this.onFire) this._renderFireAura(ctx, px, py);
 
     ctx.save();
-    // Flip sprite based on facing
     if (this.facing === -1) {
       ctx.translate(this.x, 0);
       ctx.scale(-1, 1);
       ctx.translate(-this.x, 0);
     }
 
-    this._renderPlayer16bit(ctx, px, py);
+    this._renderBody(ctx, px, py);
 
-    // Ball in hand (idle/dribble)
     if (this.state === 'idle') {
       this._renderDribbleBall(ctx, px, py);
     }
@@ -146,366 +142,492 @@ export class Player {
   }
 
   _renderDribbleBall(ctx, px, py) {
-    const ballY = py + 36 + Math.abs(Math.sin(this.dribbleTimer) * 8);
-    const bx = px + 24;
-    // Shadow under ball
-    ctx.fillStyle = 'rgba(0,0,0,0.2)';
+    const ballY = py + 40 + Math.abs(Math.sin(this.dribbleTimer) * 8);
+    const bx = px + 25;
+    ctx.fillStyle = 'rgba(0,0,0,0.15)';
     ctx.beginPath();
-    ctx.ellipse(bx, py + 46, 5, 1.5, 0, 0, Math.PI * 2);
+    ctx.ellipse(bx, py + 50, 5, 1.5, 0, 0, Math.PI * 2);
     ctx.fill();
-    // Ball
-    this._drawBall16bit(ctx, bx, ballY, 5);
+    this._drawBall(ctx, bx, ballY, 5);
   }
 
-  _drawBall16bit(ctx, x, y, r) {
-    // Base orange
-    ctx.fillStyle = '#e87020';
+  _drawBall(ctx, x, y, r) {
+    ctx.fillStyle = '#e07020';
     ctx.beginPath();
     ctx.arc(x, y, r, 0, Math.PI * 2);
     ctx.fill();
-    // Highlight
-    const hg = ctx.createRadialGradient(x - r * 0.3, y - r * 0.3, 0, x, y, r);
-    hg.addColorStop(0, 'rgba(255,180,80,0.6)');
-    hg.addColorStop(0.5, 'rgba(255,120,40,0.0)');
-    hg.addColorStop(1, 'rgba(100,30,0,0.3)');
+    const hg = ctx.createRadialGradient(x - r * 0.3, y - r * 0.35, r * 0.1, x, y, r);
+    hg.addColorStop(0, 'rgba(255,180,90,0.55)');
+    hg.addColorStop(0.45, 'rgba(230,120,40,0.0)');
+    hg.addColorStop(1, 'rgba(80,25,0,0.4)');
     ctx.fillStyle = hg;
     ctx.beginPath();
     ctx.arc(x, y, r, 0, Math.PI * 2);
     ctx.fill();
-    // Seam lines
-    ctx.strokeStyle = '#a04010';
-    ctx.lineWidth = 0.8;
+    ctx.strokeStyle = '#9a3810';
+    ctx.lineWidth = 0.7;
     ctx.beginPath();
-    ctx.moveTo(x - r * 0.6, y - r * 0.7);
-    ctx.quadraticCurveTo(x + r * 0.2, y, x - r * 0.6, y + r * 0.7);
+    ctx.moveTo(x, y - r);
+    ctx.quadraticCurveTo(x + r * 0.15, y, x, y + r);
     ctx.stroke();
     ctx.beginPath();
-    ctx.moveTo(x - r * 0.1, y - r);
-    ctx.lineTo(x + r * 0.1, y + r);
+    ctx.moveTo(x - r, y);
+    ctx.quadraticCurveTo(x, y + r * 0.15, x + r, y);
     ctx.stroke();
   }
 
-  _renderPlayer16bit(ctx, px, py) {
+  _renderBody(ctx, px, py) {
     const s = this.state;
     const f = this.animFrame;
+    const breath = Math.sin(this.breathTimer * 2.5) * 0.5;
 
-    // ---- Shadow on ground ----
-    ctx.fillStyle = 'rgba(0,0,0,0.18)';
-    ctx.beginPath();
-    ctx.ellipse(px + 16, py + 48, 12, 3, 0, 0, Math.PI * 2);
-    ctx.fill();
+    // Skin palette
+    const skin = '#c8956c';
+    const skinHi = '#daa878';
+    const skinSh = '#a67850';
+    const skinDk = '#8a6040';
 
-    // ---- SNEAKERS ----
-    // Left shoe
-    const shoeColor1 = '#cc1111';
-    const shoeColor2 = '#991111';
-    const shoeHighlight = '#ff4444';
-    const shoeSole = '#333';
-    // shoe body
-    ctx.fillStyle = shoeColor1;
-    ctx.fillRect(px + 8, py + 43, 7, 4);
-    ctx.fillRect(px + 17, py + 43, 7, 4);
-    // sole
-    ctx.fillStyle = shoeSole;
-    ctx.fillRect(px + 7, py + 46, 8, 1);
-    ctx.fillRect(px + 17, py + 46, 8, 1);
-    // highlight stripe
-    ctx.fillStyle = shoeHighlight;
-    ctx.fillRect(px + 9, py + 44, 4, 1);
-    ctx.fillRect(px + 18, py + 44, 4, 1);
-    // laces
-    ctx.fillStyle = '#fff';
-    ctx.fillRect(px + 11, py + 43, 1, 1);
-    ctx.fillRect(px + 20, py + 43, 1, 1);
-    // darker edge
-    ctx.fillStyle = shoeColor2;
-    ctx.fillRect(px + 8, py + 45, 7, 1);
-    ctx.fillRect(px + 17, py + 45, 7, 1);
+    // Jersey palette
+    const jerseyBase = '#f0f0f0';
+    const jerseyShade = '#d8d8d8';
+    const jerseyDark = '#c0c0c0';
+    const jerseyTrim = '#1848a0';
+    const jerseyTrimLt = '#2860c0';
 
-    // ---- LEGS with shading ----
-    const skinBase = '#d4a574';
-    const skinLight = '#e0b888';
-    const skinDark = '#b8865a';
+    // Shorts palette
+    const shortsBase = '#1848a0';
+    const shortsLt = '#2860c0';
+    const shortsDk = '#103880';
+    const shortsStripe = '#f0c820';
 
-    let leftLegY = py + 35;
-    let rightLegY = py + 35;
-    let leftLegX = px + 10;
-    let rightLegX = px + 18;
+    // Shoe palette
+    const shoeBase = '#cc1818';
+    const shoeLt = '#e83030';
+    const shoeDk = '#981010';
+    const shoeSole = '#2a2a2a';
 
+    // Body offset for shooting jump
+    let bodyOff = 0;
     if (s === 'shooting') {
-      // Slight crouch then jump
-      const crouch = f < 2 ? 2 : -Math.min((f - 2) * 2, 4);
-      leftLegY += crouch;
-      rightLegY += crouch;
+      bodyOff = f < 2 ? 1 : -Math.min((f - 1) * 2.5, 6);
     }
 
-    // Left leg
-    ctx.fillStyle = skinBase;
-    ctx.fillRect(leftLegX, leftLegY, 5, 8);
-    ctx.fillStyle = skinLight;
-    ctx.fillRect(leftLegX, leftLegY, 2, 8);
-    ctx.fillStyle = skinDark;
-    ctx.fillRect(leftLegX + 4, leftLegY, 1, 8);
-    // knee detail
-    ctx.fillStyle = skinDark;
-    ctx.fillRect(leftLegX + 1, leftLegY + 3, 3, 1);
+    // ---- GROUND SHADOW ----
+    ctx.fillStyle = 'rgba(0,0,0,0.2)';
+    ctx.beginPath();
+    ctx.ellipse(px + 16, py + 52, 14, 3.5, 0, 0, Math.PI * 2);
+    ctx.fill();
 
-    // Right leg
-    ctx.fillStyle = skinBase;
-    ctx.fillRect(rightLegX, rightLegY, 5, 8);
-    ctx.fillStyle = skinLight;
-    ctx.fillRect(rightLegX, rightLegY, 2, 8);
-    ctx.fillStyle = skinDark;
-    ctx.fillRect(rightLegX + 4, rightLegY, 1, 8);
-    ctx.fillStyle = skinDark;
-    ctx.fillRect(rightLegX + 1, rightLegY + 3, 3, 1);
+    const by = py + bodyOff; // body y with jump offset
+
+    // ---- SHOES ----
+    this._drawShoe(ctx, px + 7, by + 47, 8, 5, shoeBase, shoeLt, shoeDk, shoeSole);
+    this._drawShoe(ctx, px + 17, by + 47, 8, 5, shoeBase, shoeLt, shoeDk, shoeSole);
+
+    // ---- LEGS ----
+    // Socks
+    ctx.fillStyle = '#f0f0f0';
+    ctx.fillRect(px + 9, by + 44, 6, 4);
+    ctx.fillRect(px + 18, by + 44, 6, 4);
+    ctx.fillStyle = jerseyTrim;
+    ctx.fillRect(px + 9, by + 44, 6, 1);
+    ctx.fillRect(px + 18, by + 44, 6, 1);
+
+    // Leg skin
+    const legGrad1 = ctx.createLinearGradient(px + 9, 0, px + 15, 0);
+    legGrad1.addColorStop(0, skinHi);
+    legGrad1.addColorStop(0.6, skin);
+    legGrad1.addColorStop(1, skinSh);
+    ctx.fillStyle = legGrad1;
+    ctx.fillRect(px + 9, by + 38, 6, 7);
+
+    const legGrad2 = ctx.createLinearGradient(px + 18, 0, px + 24, 0);
+    legGrad2.addColorStop(0, skinHi);
+    legGrad2.addColorStop(0.6, skin);
+    legGrad2.addColorStop(1, skinSh);
+    ctx.fillStyle = legGrad2;
+    ctx.fillRect(px + 18, by + 38, 6, 7);
+
+    // Knee highlights
+    ctx.fillStyle = skinHi;
+    ctx.fillRect(px + 10, by + 39, 3, 1);
+    ctx.fillRect(px + 19, by + 39, 3, 1);
 
     // ---- SHORTS ----
-    const shortsMain = '#2255bb';
-    const shortsDark = '#1a4499';
-    const shortsLight = '#3377dd';
-    const shortsStripe = '#ffcc00';
+    const shortsGrad = ctx.createLinearGradient(px + 7, 0, px + 26, 0);
+    shortsGrad.addColorStop(0, shortsLt);
+    shortsGrad.addColorStop(0.5, shortsBase);
+    shortsGrad.addColorStop(1, shortsDk);
+    ctx.fillStyle = shortsGrad;
+    ctx.fillRect(px + 7, by + 28, 19, 11);
 
-    let shortsY = py + 27;
-    ctx.fillStyle = shortsMain;
-    ctx.fillRect(px + 8, shortsY, 16, 9);
-    // Shading
-    ctx.fillStyle = shortsLight;
-    ctx.fillRect(px + 9, shortsY, 4, 8);
-    ctx.fillStyle = shortsDark;
-    ctx.fillRect(px + 20, shortsY + 1, 3, 7);
-    // Side stripe
-    ctx.fillStyle = shortsStripe;
-    ctx.fillRect(px + 8, shortsY + 2, 1, 5);
-    ctx.fillRect(px + 23, shortsY + 2, 1, 5);
-    // Leg separation
-    ctx.fillStyle = shortsDark;
-    ctx.fillRect(px + 15, shortsY + 5, 2, 4);
+    // Shorts leg separation
+    ctx.fillStyle = shortsDk;
+    ctx.fillRect(px + 15, by + 34, 2, 5);
+
     // Waistband
     ctx.fillStyle = shortsStripe;
-    ctx.fillRect(px + 8, shortsY, 16, 1);
+    ctx.fillRect(px + 7, by + 28, 19, 2);
 
-    // ---- JERSEY / TANK TOP ----
-    const jerseyMain = '#ffffff';
-    const jerseyDark = '#dddddd';
-    const jerseyLight = '#ffffff';
-    const jerseyTrim = '#2255bb';
+    // Side stripes
+    ctx.fillStyle = shortsStripe;
+    ctx.fillRect(px + 7, by + 30, 1, 8);
+    ctx.fillRect(px + 25, by + 30, 1, 8);
 
-    ctx.fillStyle = jerseyMain;
-    ctx.fillRect(px + 8, py + 15, 16, 13);
+    // Shorts hem highlight
+    ctx.fillStyle = shortsLt;
+    ctx.fillRect(px + 8, by + 38, 7, 1);
+    ctx.fillRect(px + 18, by + 38, 7, 1);
+
+    // ---- JERSEY ----
+    const torsoGrad = ctx.createLinearGradient(px + 7, 0, px + 26, 0);
+    torsoGrad.addColorStop(0, jerseyBase);
+    torsoGrad.addColorStop(0.4, jerseyBase);
+    torsoGrad.addColorStop(0.8, jerseyShade);
+    torsoGrad.addColorStop(1, jerseyDark);
+    ctx.fillStyle = torsoGrad;
+    ctx.fillRect(px + 7, by + 15, 19, 14 + breath);
+
+    // Side panels
+    ctx.fillStyle = jerseyTrim;
+    ctx.fillRect(px + 7, by + 16, 2, 12);
+    ctx.fillRect(px + 24, by + 16, 2, 12);
+
     // Collar
     ctx.fillStyle = jerseyTrim;
-    ctx.fillRect(px + 12, py + 15, 8, 2);
-    // Side trim
-    ctx.fillStyle = jerseyTrim;
-    ctx.fillRect(px + 8, py + 15, 1, 13);
-    ctx.fillRect(px + 23, py + 15, 1, 13);
-    // Shading on right side
-    ctx.fillStyle = jerseyDark;
-    ctx.fillRect(px + 20, py + 17, 3, 10);
-    // Jersey number "23"
+    // V-neck shape
+    ctx.beginPath();
+    ctx.moveTo(px + 11, by + 15);
+    ctx.lineTo(px + 16, by + 19);
+    ctx.lineTo(px + 21, by + 15);
+    ctx.lineTo(px + 22, by + 15);
+    ctx.lineTo(px + 22, by + 16);
+    ctx.lineTo(px + 16, by + 20);
+    ctx.lineTo(px + 10, by + 16);
+    ctx.lineTo(px + 10, by + 15);
+    ctx.fill();
+
+    // Number "23" with proper font-like rendering
     ctx.fillStyle = jerseyTrim;
     // "2"
-    ctx.fillRect(px + 12, py + 19, 3, 1);
-    ctx.fillRect(px + 14, py + 20, 1, 2);
-    ctx.fillRect(px + 12, py + 22, 3, 1);
-    ctx.fillRect(px + 12, py + 23, 1, 2);
-    ctx.fillRect(px + 12, py + 25, 3, 1);
+    ctx.fillRect(px + 11, by + 21, 4, 1);
+    ctx.fillRect(px + 14, by + 22, 1, 2);
+    ctx.fillRect(px + 11, by + 24, 4, 1);
+    ctx.fillRect(px + 11, by + 25, 1, 2);
+    ctx.fillRect(px + 11, by + 27, 4, 1);
     // "3"
-    ctx.fillRect(px + 16, py + 19, 3, 1);
-    ctx.fillRect(px + 18, py + 20, 1, 2);
-    ctx.fillRect(px + 16, py + 22, 3, 1);
-    ctx.fillRect(px + 18, py + 23, 1, 2);
-    ctx.fillRect(px + 16, py + 25, 3, 1);
+    ctx.fillRect(px + 17, by + 21, 4, 1);
+    ctx.fillRect(px + 20, by + 22, 1, 2);
+    ctx.fillRect(px + 17, by + 24, 4, 1);
+    ctx.fillRect(px + 20, by + 25, 1, 2);
+    ctx.fillRect(px + 17, by + 27, 4, 1);
+
+    // Armhole shadow
+    ctx.fillStyle = jerseyDark;
+    ctx.fillRect(px + 7, by + 15, 1, 4);
+    ctx.fillRect(px + 25, by + 15, 1, 4);
 
     // ---- ARMS ----
-    let leftArmY = py + 16;
-    let rightArmY = py + 16;
-    let leftArmX = px + 5;
-    let rightArmX = px + 23;
-    let leftArmH = 11;
-    let rightArmH = 11;
-    let leftArmAngle = 0;
-    let rightArmAngle = 0;
+    let lArmX = px + 3, lArmY = by + 15, lArmH = 14;
+    let rArmX = px + 25, rArmY = by + 15, rArmH = 14;
+    let lHandY = 0, rHandY = 0;
 
     if (s === 'shooting') {
-      const raise = Math.min(f * 3, 14);
-      leftArmY -= raise;
-      leftArmH = 12;
-      rightArmY -= Math.min(f, 3);
+      const raise = Math.min(f * 3.5, 18);
+      lArmY -= raise;
+      lArmH = 14;
+      rArmY -= Math.min(f * 1.5, 5);
     } else if (s === 'celebrate') {
-      leftArmY -= 10 + Math.sin(f * 1.5) * 3;
-      rightArmY -= 10 + Math.sin(f * 1.5 + 1) * 3;
+      const wave = Math.sin(f * 0.8) * 4;
+      lArmY -= 14 + wave;
+      rArmY -= 14 - wave;
     } else if (s === 'brick') {
-      // Hands on hips / head shake
-      leftArmY += 2;
-      rightArmY += 2;
+      lArmY += 3;
+      rArmY += 3;
+      lArmH = 10;
+      rArmH = 10;
     }
 
     // Left arm
-    ctx.fillStyle = skinBase;
-    ctx.fillRect(leftArmX, leftArmY, 3, leftArmH);
-    ctx.fillStyle = skinLight;
-    ctx.fillRect(leftArmX, leftArmY, 1, leftArmH);
-    ctx.fillStyle = skinDark;
-    ctx.fillRect(leftArmX + 2, leftArmY, 1, leftArmH);
-    // Elbow detail
-    ctx.fillStyle = skinDark;
-    ctx.fillRect(leftArmX, leftArmY + 5, 3, 1);
-    // Hand
-    ctx.fillStyle = skinLight;
-    ctx.fillRect(leftArmX, leftArmY + leftArmH - 2, 3, 2);
-
+    this._drawArm(ctx, lArmX, lArmY, 4, lArmH, skin, skinHi, skinSh, skinDk);
     // Right arm
-    ctx.fillStyle = skinBase;
-    ctx.fillRect(rightArmX, rightArmY, 3, rightArmH);
-    ctx.fillStyle = skinLight;
-    ctx.fillRect(rightArmX, rightArmY, 1, rightArmH);
-    ctx.fillStyle = skinDark;
-    ctx.fillRect(rightArmX + 2, rightArmY, 1, rightArmH);
-    ctx.fillStyle = skinDark;
-    ctx.fillRect(rightArmX, rightArmY + 5, 3, 1);
-    ctx.fillStyle = skinLight;
-    ctx.fillRect(rightArmX, rightArmY + rightArmH - 2, 3, 2);
+    this._drawArm(ctx, rArmX, rArmY, 4, rArmH, skin, skinHi, skinSh, skinDk);
+
+    // Shoulder caps (jersey sleeve edges)
+    ctx.fillStyle = jerseyBase;
+    ctx.fillRect(px + 5, by + 15, 3, 3);
+    ctx.fillRect(px + 24, by + 15, 3, 3);
+    ctx.fillStyle = jerseyTrim;
+    ctx.fillRect(px + 5, by + 17, 3, 1);
+    ctx.fillRect(px + 24, by + 17, 3, 1);
 
     // ---- NECK ----
-    ctx.fillStyle = skinBase;
-    ctx.fillRect(px + 13, py + 13, 6, 3);
-    ctx.fillStyle = skinDark;
-    ctx.fillRect(px + 13, py + 14, 6, 1);
+    const neckGrad = ctx.createLinearGradient(px + 13, 0, px + 19, 0);
+    neckGrad.addColorStop(0, skinHi);
+    neckGrad.addColorStop(0.5, skin);
+    neckGrad.addColorStop(1, skinSh);
+    ctx.fillStyle = neckGrad;
+    ctx.fillRect(px + 13, by + 12, 7, 4);
+    // Neck shadow
+    ctx.fillStyle = skinDk;
+    ctx.fillRect(px + 13, by + 14, 7, 1);
 
     // ---- HEAD ----
-    // Hair base (back)
-    ctx.fillStyle = '#1a0e06';
-    ctx.fillRect(px + 9, py + 1, 14, 6);
+    const headY = by;
 
-    // Head shape
-    ctx.fillStyle = skinBase;
-    ctx.fillRect(px + 10, py + 3, 12, 11);
-    // Forehead highlight
-    ctx.fillStyle = skinLight;
-    ctx.fillRect(px + 11, py + 4, 8, 3);
-    // Jaw shadow
-    ctx.fillStyle = skinDark;
-    ctx.fillRect(px + 11, py + 12, 10, 2);
-    // Chin
-    ctx.fillStyle = skinBase;
-    ctx.fillRect(px + 13, py + 13, 6, 1);
+    // Hair back
+    ctx.fillStyle = '#0e0806';
+    ctx.beginPath();
+    ctx.ellipse(px + 16, headY + 5, 8, 7, 0, 0, Math.PI * 2);
+    ctx.fill();
+
+    // Head shape (rounded)
+    const headGrad = ctx.createRadialGradient(px + 14, headY + 5, 1, px + 16, headY + 6, 9);
+    headGrad.addColorStop(0, skinHi);
+    headGrad.addColorStop(0.5, skin);
+    headGrad.addColorStop(1, skinSh);
+    ctx.fillStyle = headGrad;
+    ctx.beginPath();
+    ctx.ellipse(px + 16, headY + 7, 7, 7, 0, 0, Math.PI * 2);
+    ctx.fill();
+
+    // Jaw / chin (slightly narrower)
+    ctx.fillStyle = skin;
+    ctx.fillRect(px + 12, headY + 11, 9, 3);
+    ctx.fillStyle = skinSh;
+    ctx.fillRect(px + 12, headY + 13, 9, 1);
 
     // ---- HEADBAND ----
-    ctx.fillStyle = '#ee2222';
-    ctx.fillRect(px + 9, py + 3, 14, 3);
-    // Headband highlight
-    ctx.fillStyle = '#ff5555';
-    ctx.fillRect(px + 10, py + 3, 10, 1);
-    // Headband shadow
-    ctx.fillStyle = '#aa1111';
-    ctx.fillRect(px + 9, py + 5, 14, 1);
-    // Headband tail (back of head)
-    ctx.fillStyle = '#ee2222';
-    ctx.fillRect(px + 22, py + 4, 4, 2);
-    ctx.fillRect(px + 24, py + 5, 3, 2);
+    ctx.fillStyle = '#dd1818';
+    ctx.fillRect(px + 8, headY + 3, 17, 3);
+    // Headband gradient
+    const hbGrad = ctx.createLinearGradient(0, headY + 3, 0, headY + 6);
+    hbGrad.addColorStop(0, '#ff3838');
+    hbGrad.addColorStop(0.5, '#dd1818');
+    hbGrad.addColorStop(1, '#aa1010');
+    ctx.fillStyle = hbGrad;
+    ctx.fillRect(px + 8, headY + 3, 17, 3);
+    // Headband Nike-ish swoosh detail
+    ctx.fillStyle = '#ff6060';
+    ctx.fillRect(px + 12, headY + 4, 5, 1);
+    // Headband tail
+    ctx.fillStyle = '#dd1818';
+    ctx.fillRect(px + 24, headY + 3, 5, 2);
+    ctx.fillRect(px + 27, headY + 4, 3, 2);
+    ctx.fillStyle = '#aa1010';
+    ctx.fillRect(px + 24, headY + 5, 5, 1);
 
-    // ---- HAIR on top ----
-    ctx.fillStyle = '#1a0e06';
-    ctx.fillRect(px + 10, py, 12, 3);
-    ctx.fillStyle = '#2a1a0a';
-    ctx.fillRect(px + 11, py + 1, 10, 2);
+    // Hair on top
+    ctx.fillStyle = '#0e0806';
+    ctx.fillRect(px + 9, headY, 14, 4);
+    ctx.fillRect(px + 10, headY - 1, 12, 2);
     // Hair highlight
-    ctx.fillStyle = '#3a2a16';
-    ctx.fillRect(px + 13, py + 1, 5, 1);
+    ctx.fillStyle = '#2a1a10';
+    ctx.fillRect(px + 12, headY, 7, 2);
 
     // ---- FACE ----
-    // Eyes
+    // Eyes — larger, more expressive
+    // Eye whites
     ctx.fillStyle = '#fff';
-    ctx.fillRect(px + 12, py + 7, 3, 3);
-    ctx.fillRect(px + 17, py + 7, 3, 3);
-    // Pupils
-    ctx.fillStyle = '#1a1a1a';
-    ctx.fillRect(px + 13, py + 8, 2, 2);
-    ctx.fillRect(px + 18, py + 8, 2, 2);
-    // Pupil highlight
+    ctx.fillRect(px + 11, headY + 7, 4, 3);
+    ctx.fillRect(px + 17, headY + 7, 4, 3);
+
+    // Iris
+    ctx.fillStyle = '#3a2a1a';
+    ctx.fillRect(px + 12, headY + 7, 3, 3);
+    ctx.fillRect(px + 18, headY + 7, 3, 3);
+
+    // Pupil
+    ctx.fillStyle = '#111';
+    ctx.fillRect(px + 13, headY + 8, 2, 2);
+    ctx.fillRect(px + 19, headY + 8, 2, 2);
+
+    // Eye highlights
     ctx.fillStyle = '#fff';
-    ctx.fillRect(px + 13, py + 8, 1, 1);
-    ctx.fillRect(px + 18, py + 8, 1, 1);
-    // Eyebrows
-    ctx.fillStyle = '#1a0e06';
-    ctx.fillRect(px + 12, py + 6, 3, 1);
-    ctx.fillRect(px + 17, py + 6, 3, 1);
+    ctx.fillRect(px + 13, headY + 7, 1, 1);
+    ctx.fillRect(px + 19, headY + 7, 1, 1);
 
-    // Nose
-    ctx.fillStyle = skinDark;
-    ctx.fillRect(px + 15, py + 9, 2, 2);
-    ctx.fillStyle = skinLight;
-    ctx.fillRect(px + 15, py + 9, 1, 1);
-
-    // Mouth / expression
-    if (s === 'celebrate') {
-      // Big grin
-      ctx.fillStyle = '#fff';
-      ctx.fillRect(px + 13, py + 12, 6, 2);
-      ctx.fillStyle = '#cc3333';
-      ctx.fillRect(px + 14, py + 13, 4, 1);
+    // Eyebrows — expressive based on state
+    ctx.fillStyle = '#0e0806';
+    if (s === 'shooting') {
+      // Focused — furrowed
+      ctx.fillRect(px + 11, headY + 6, 4, 1);
+      ctx.fillRect(px + 17, headY + 6, 4, 1);
+      ctx.fillRect(px + 11, headY + 5, 1, 1);
+      ctx.fillRect(px + 20, headY + 5, 1, 1);
+    } else if (s === 'celebrate') {
+      // Raised — surprised/happy
+      ctx.fillRect(px + 11, headY + 5, 4, 1);
+      ctx.fillRect(px + 17, headY + 5, 4, 1);
     } else if (s === 'brick') {
-      // Frown
-      ctx.fillStyle = '#222';
-      ctx.fillRect(px + 14, py + 12, 4, 1);
-      ctx.fillStyle = skinDark;
-      ctx.fillRect(px + 13, py + 11, 1, 1);
-      ctx.fillRect(px + 18, py + 11, 1, 1);
+      // Angry/frustrated
+      ctx.fillRect(px + 12, headY + 5, 3, 1);
+      ctx.fillRect(px + 18, headY + 5, 3, 1);
+      ctx.fillRect(px + 11, headY + 6, 1, 1);
+      ctx.fillRect(px + 20, headY + 6, 1, 1);
     } else {
-      // Neutral/determined
-      ctx.fillStyle = '#b06050';
-      ctx.fillRect(px + 14, py + 11, 4, 1);
+      // Normal
+      ctx.fillRect(px + 11, headY + 6, 4, 1);
+      ctx.fillRect(px + 17, headY + 6, 4, 1);
     }
 
-    // ---- Ear ----
-    ctx.fillStyle = skinBase;
-    ctx.fillRect(px + 9, py + 7, 1, 3);
-    ctx.fillStyle = skinDark;
-    ctx.fillRect(px + 9, py + 8, 1, 1);
+    // Nose
+    ctx.fillStyle = skinSh;
+    ctx.fillRect(px + 15, headY + 10, 2, 2);
+    ctx.fillStyle = skinHi;
+    ctx.fillRect(px + 15, headY + 10, 1, 1);
+
+    // Mouth
+    if (s === 'celebrate') {
+      // Open smile
+      ctx.fillStyle = '#fff';
+      ctx.fillRect(px + 13, headY + 12, 6, 2);
+      ctx.fillStyle = '#c03030';
+      ctx.fillRect(px + 14, headY + 13, 4, 1);
+      // Cheek highlights
+      ctx.fillStyle = skinHi;
+      ctx.fillRect(px + 10, headY + 11, 2, 1);
+      ctx.fillRect(px + 20, headY + 11, 2, 1);
+    } else if (s === 'brick') {
+      // Grimace
+      ctx.fillStyle = '#333';
+      ctx.fillRect(px + 13, headY + 13, 6, 1);
+      ctx.fillStyle = '#fff';
+      ctx.fillRect(px + 14, headY + 13, 4, 1);
+    } else if (s === 'shooting') {
+      // Determined / gritting
+      ctx.fillStyle = skinDk;
+      ctx.fillRect(px + 14, headY + 12, 4, 1);
+    } else {
+      // Relaxed
+      ctx.fillStyle = '#a06050';
+      ctx.fillRect(px + 14, headY + 12, 4, 1);
+    }
+
+    // Ears
+    ctx.fillStyle = skin;
+    ctx.fillRect(px + 8, headY + 7, 2, 3);
+    ctx.fillStyle = skinDk;
+    ctx.fillRect(px + 8, headY + 8, 1, 1);
+
+    // Stubble shadow on jaw (subtle)
+    ctx.fillStyle = 'rgba(0,0,0,0.05)';
+    ctx.fillRect(px + 11, headY + 12, 10, 2);
+  }
+
+  _drawShoe(ctx, x, y, w, h, base, light, dark, sole) {
+    // Sole
+    ctx.fillStyle = sole;
+    ctx.fillRect(x - 1, y + h - 1, w + 1, 2);
+    // Main shoe body with gradient
+    const sg = ctx.createLinearGradient(x, y, x, y + h);
+    sg.addColorStop(0, light);
+    sg.addColorStop(0.5, base);
+    sg.addColorStop(1, dark);
+    ctx.fillStyle = sg;
+    ctx.fillRect(x, y, w, h - 1);
+    // Toe cap
+    ctx.fillStyle = light;
+    ctx.fillRect(x + w - 2, y + 1, 2, h - 2);
+    // Swoosh
+    ctx.fillStyle = '#fff';
+    ctx.fillRect(x + 1, y + 2, 4, 1);
+    // Lace area
+    ctx.fillStyle = '#fff';
+    ctx.fillRect(x + 2, y, 2, 1);
+  }
+
+  _drawArm(ctx, x, y, w, h, base, light, shade, dark) {
+    // Upper arm with gradient
+    const ag = ctx.createLinearGradient(x, 0, x + w, 0);
+    ag.addColorStop(0, light);
+    ag.addColorStop(0.5, base);
+    ag.addColorStop(1, shade);
+    ctx.fillStyle = ag;
+    ctx.fillRect(x, y, w, h);
+
+    // Elbow crease
+    ctx.fillStyle = shade;
+    ctx.fillRect(x, y + Math.floor(h * 0.45), w, 1);
+
+    // Muscle definition (subtle)
+    ctx.fillStyle = light;
+    ctx.fillRect(x + 1, y + 2, w - 2, 1);
+
+    // Wristband
+    ctx.fillStyle = '#dd1818';
+    ctx.fillRect(x, y + h - 3, w, 2);
+    ctx.fillStyle = '#ff3838';
+    ctx.fillRect(x, y + h - 3, w, 1);
+
+    // Hand
+    const handGrad = ctx.createLinearGradient(x, 0, x + w, 0);
+    handGrad.addColorStop(0, light);
+    handGrad.addColorStop(1, base);
+    ctx.fillStyle = handGrad;
+    ctx.fillRect(x, y + h - 1, w + 1, 3);
+    // Fingers
+    ctx.fillStyle = base;
+    ctx.fillRect(x + 1, y + h + 2, w - 1, 1);
   }
 
   _renderFireAura(ctx, px, py) {
     const t = Date.now() / 1000;
-    const fireColors = [
-      ['#ff2200', '#ff6600', '#ffaa00'],
-      ['#ff4400', '#ff8800', '#ffcc00'],
-      ['#ff3300', '#ff7700', '#ffbb00'],
-    ];
-    const palette = fireColors[this.fireAnimFrame % fireColors.length];
-
     ctx.save();
-    // Outer glow
-    ctx.globalAlpha = 0.15 + Math.sin(t * 8) * 0.05;
-    const glow = ctx.createRadialGradient(px + 16, py + 24, 5, px + 16, py + 24, 35);
-    glow.addColorStop(0, '#ff880044');
-    glow.addColorStop(1, '#ff440000');
+
+    // Outer heat distortion glow
+    ctx.globalAlpha = 0.12 + Math.sin(t * 6) * 0.05;
+    const glow = ctx.createRadialGradient(px + 16, py + 26, 4, px + 16, py + 26, 40);
+    glow.addColorStop(0, '#ff8800');
+    glow.addColorStop(0.5, '#ff440044');
+    glow.addColorStop(1, '#ff220000');
     ctx.fillStyle = glow;
-    ctx.fillRect(px - 20, py - 10, 72, 68);
+    ctx.beginPath();
+    ctx.ellipse(px + 16, py + 30, 36, 40, 0, 0, Math.PI * 2);
+    ctx.fill();
 
-    // Fire wisps
-    ctx.globalAlpha = 0.5;
-    for (let i = 0; i < 8; i++) {
-      const fx = px + 4 + Math.sin(t * 3 + i * 0.9) * 5 + (i % 4) * 7;
-      const baseY = py + 44;
-      const fy = baseY - Math.abs(Math.sin(t * 4 + i * 1.3)) * (18 + i * 3);
-      const fw = 3 + Math.sin(t * 5 + i * 2) * 1.5;
-      const fh = 6 + Math.sin(t * 3.5 + i) * 3;
+    // Fire wisps — more of them, smoother
+    ctx.globalAlpha = 0.55;
+    for (let i = 0; i < 10; i++) {
+      const phase = t * (3 + i * 0.3) + i * 1.1;
+      const fx = px + 2 + Math.sin(phase) * 6 + (i % 5) * 6;
+      const baseY = py + 48;
+      const rise = Math.abs(Math.sin(t * (3.5 + i * 0.4) + i * 1.6));
+      const fy = baseY - rise * (16 + i * 3.5);
+      const fw = 2.5 + Math.sin(t * 5 + i * 2) * 1.5;
+      const fh = 5 + Math.sin(t * 3.5 + i) * 3 + rise * 4;
 
-      // Gradient flame wisp
+      const palettes = [
+        ['#ff1800', '#ff6000', '#ffa800'],
+        ['#ff3000', '#ff8000', '#ffd000'],
+        ['#ff2000', '#ff7000', '#ffbb00'],
+      ];
+      const pal = palettes[this.fireAnimFrame % palettes.length];
+
       const fg = ctx.createLinearGradient(fx, fy + fh, fx, fy - fh);
-      fg.addColorStop(0, palette[0]);
-      fg.addColorStop(0.5, palette[1]);
-      fg.addColorStop(1, palette[2]);
+      fg.addColorStop(0, pal[0]);
+      fg.addColorStop(0.4, pal[1]);
+      fg.addColorStop(1, pal[2]);
       ctx.fillStyle = fg;
 
+      ctx.globalAlpha = 0.4 + rise * 0.25;
       ctx.beginPath();
       ctx.moveTo(fx, fy + fh);
-      ctx.quadraticCurveTo(fx - fw, fy, fx, fy - fh);
-      ctx.quadraticCurveTo(fx + fw, fy, fx, fy + fh);
+      ctx.bezierCurveTo(fx - fw * 1.2, fy + fh * 0.3, fx - fw, fy - fh * 0.3, fx, fy - fh);
+      ctx.bezierCurveTo(fx + fw, fy - fh * 0.3, fx + fw * 1.2, fy + fh * 0.3, fx, fy + fh);
       ctx.fill();
     }
+
+    // Ember particles
+    ctx.globalAlpha = 0.6;
+    for (let i = 0; i < 5; i++) {
+      const ex = px + 6 + Math.sin(t * 2 + i * 3) * 12 + i * 5;
+      const ey = py + 10 - Math.abs(Math.sin(t * 1.5 + i * 2.5)) * 30;
+      const es = 1 + Math.sin(t * 4 + i) * 0.5;
+      ctx.fillStyle = '#ffcc00';
+      ctx.fillRect(ex, ey, es, es);
+    }
+
     ctx.restore();
   }
 }
